@@ -60,7 +60,7 @@ button.sec{background:transparent;color:var(--or);border:1px solid var(--or)}but
 </main>
 
 <script type="module">
-import { CFG, initializeApp, authSecundaria, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword, doc, getDoc, setDoc, getDocs, collection, updateDoc, serverTimestamp, db as _db, auth as _au } from '../fb.js';
+import { CFG, initializeApp, authSecundaria, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword, sendEmailVerification, doc, getDoc, setDoc, getDocs, collection, updateDoc, serverTimestamp, db as _db, auth as _au } from '../fb.js';
 const au = _au, db = _db, $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const slug = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
@@ -71,13 +71,18 @@ $('n-id').oninput = () => { idAuto = false; };
 
 $('l-go').onclick = async () => {
   $('l-er').textContent = ''; $('l-go').disabled = true;
-  try { await signInWithEmailAndPassword(au, $('l-em').value.trim(), $('l-cl').value); }
+  try {
+    const c = await signInWithEmailAndPassword(au, $('l-em').value.trim(), $('l-cl').value);
+    if (!c.user.emailVerified) { let ok = true; try { await sendEmailVerification(c.user); } catch (e) { ok = false; } await signOut(au); $('l-er').textContent = 'Falta confirmar el correo. ' + (ok ? 'Le enviamos un mail: toque el enlace y vuelva a ingresar.' : 'Busque el mail que le enviamos (también en spam), toque el enlace y vuelva a ingresar.'); }
+  }
   catch (e) { $('l-er').textContent = 'Correo o clave incorrectos.'; }
   $('l-go').disabled = false;
 };
 $('salir').onclick = () => signOut(au);
 onAuthStateChanged(au, async u => {
   if (!u) { $('s-login').hidden = false; $('s-app').hidden = true; return; }
+  if (!u.emailVerified) { try { await u.reload(); } catch (e) {} }
+  if (!u.emailVerified) { await signOut(au); $('l-er').textContent = 'Falta confirmar el correo: ingrese y le enviamos el enlace.'; return; }
   let es = false; try { es = (await getDoc(doc(db, 'superadmins', u.email.toLowerCase()))).exists(); } catch (e) {}
   if (!es) { $('s-login').hidden = false; $('s-app').hidden = true; $('l-er').textContent = 'La cuenta con la que está dentro (' + u.email + ') no es de superadmin. Ingrese con otra cuenta.'; return; }
   $('s-login').hidden = true; $('s-app').hidden = false; listar();
@@ -123,8 +128,8 @@ $('n-go').onclick = async () => {
     if (!ya.exists()) await setDoc(ref, { nombre: nom, estado: 'prueba', vence: null, dias_prueba: dias, creado: serverTimestamp() }); pasos.push(ya.exists() ? 'Inmobiliaria ya registrada.' : 'Inmobiliaria registrada en prueba de ' + dias + ' días.');
     msg('2/3 Creando la cuenta…');
     const sec = initializeApp(CFG, 'sec' + Date.now()), sa = authSecundaria(sec);
-    try { await createUserWithEmailAndPassword(sa, em, cl); pasos.push('Cuenta creada.'); }
-    catch (e) { if (e.code === 'auth/email-already-in-use') pasos.push('Ese correo ya tenía cuenta: conserva su clave.'); else throw e; }
+    try { const c = await createUserWithEmailAndPassword(sa, em, cl); pasos.push('Cuenta creada.'); try { await sendEmailVerification(c.user); pasos.push('Mail de confirmación enviado: tiene que tocar el enlace antes del primer ingreso.'); } catch (e) { pasos.push('El mail de confirmación le llega en su primer ingreso.'); } }
+    catch (e) { if (e.code === 'auth/email-already-in-use') pasos.push('Ese correo ya tenía cuenta: conserva su clave. Si no la recuerda (o no la creó esa persona), que use «Olvidé mi contraseña».'); else throw e; }
     await signOut(sa);
     msg('3/3 Dando el permiso de Dirección…');
     await setDoc(doc(db, 'users', em), { email: em, nombre_display: pn + ' ' + pa, rol_jerarquia: 'senior', activo: true, negocio_id: nid, creado: serverTimestamp() }); pasos.push('Permiso de Dirección cargado.');

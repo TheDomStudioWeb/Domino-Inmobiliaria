@@ -1,7 +1,7 @@
 // DOMino Inmobiliaria · conexión con Firebase y sesión de la inmobiliaria.
 // Las claves de abajo identifican el proyecto; no son secretas. Lo que protege los datos son las reglas de Firestore (firestore.rules).
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-import { getAuth, initializeAuth, inMemoryPersistence, browserSessionPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, setPersistence, browserLocalPersistence, sendPasswordResetEmail, createUserWithEmailAndPassword }
+import { getAuth, initializeAuth, inMemoryPersistence, browserSessionPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, setPersistence, browserLocalPersistence, sendPasswordResetEmail, createUserWithEmailAndPassword, sendEmailVerification }
   from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, addDoc, query, orderBy, where, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
@@ -22,7 +22,7 @@ export const auth = initializeAuth(app, { persistence: [browserLocalPersistence,
 // Cuenta auxiliar (alta de personas sin cerrar la sesión de la Dirección): solo en memoria.
 export const authSecundaria = (a) => initializeAuth(a, { persistence: inMemoryPersistence });
 export const db = getFirestore(app);
-export { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, setPersistence, browserLocalPersistence, sendPasswordResetEmail, createUserWithEmailAndPassword,
+export { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, setPersistence, browserLocalPersistence, sendPasswordResetEmail, createUserWithEmailAndPassword, sendEmailVerification,
   doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, addDoc, query, orderBy, where, serverTimestamp };
 
 const MENSAJES_SALIDA = 'domino_inmo_aviso';
@@ -37,6 +37,15 @@ export function avisoPendiente() {
   try { const t = sessionStorage.getItem(MENSAJES_SALIDA); sessionStorage.removeItem(MENSAJES_SALIDA); return t || ''; } catch (e) { return ''; }
 }
 
+// Seguridad: solo entra quien confirmó que el correo es suyo (las reglas de Firestore lo exigen).
+// Así nadie puede crearse una cuenta con el correo de otra persona y entrar en su lugar.
+export async function correoConfirmado(u) {
+  if (!u || u.emailVerified) return !!u;
+  try { await u.reload(); } catch (e) { /* sin conexión: se revisa en el próximo ingreso */ }
+  if (u.emailVerified) { try { await u.getIdToken(true); } catch (e) {} return true; }
+  return false;
+}
+
 // Espera a que Firebase diga quién está dentro (o nadie).
 export function usuarioActual() {
   return new Promise(res => { const off = onAuthStateChanged(auth, u => { off(); res(u); }); });
@@ -46,6 +55,7 @@ export function usuarioActual() {
 export async function abrirSesion() {
   const user = await usuarioActual();
   if (!user) { location.replace('index.html'); return null; }
+  if (!(await correoConfirmado(user))) { await salirConAviso('Falta confirmar su correo. Ingrese de nuevo y le enviamos el enlace para confirmarlo.'); return null; }
   const mail = String(user.email || '').toLowerCase();
   let ps = null;
   try { ps = await getDoc(doc(db, 'users', mail)); } catch (e) { console.error(e); }
