@@ -256,7 +256,7 @@ body.viewer .drawer .wrap{max-width:1000px;margin:0 auto;overflow:visible}
     </div>
   </div>
   <section class="dsec edit-only"><h2>Plantas</h2><div class="flset" id="flset"></div></section>
-  <section class="dsec"><h2>Exportar</h2><div class="bar xbar"><button class="ghost" id="xpdf">PDF</button><button class="ghost" id="xplan">Imagen del plano</button><button class="ghost" id="x3d">Imagen 3D</button></div></section>
+  <section class="dsec"><h2>Plano medido</h2><div class="bar xbar"><label class="btn-file"><input type="file" id="cintaf" accept=".json,application/json" hidden><span>Abrir plano medido con Cinta</span></label></div><p class="note" id="cintam">En Cinta Interior (pestaña Plano) tocá «⬇ Para Planos 3D» y abrí acá ese archivo. Reemplaza el plano actual.</p></section><section class="dsec"><h2>Exportar</h2><div class="bar xbar"><button class="ghost" id="xpdf">PDF</button><button class="ghost" id="xplan">Imagen del plano</button><button class="ghost" id="x3d">Imagen 3D</button></div></section>
   <section class="dsec" id="vidsec"><h2>Video del recorrido</h2><p class="cloud" style="margin:0 0 8px">Recorre la casa sola: entra por la puerta, pasa por cada ambiente, sube la escalera y sale al balcón. Se descarga como video para WhatsApp o redes.</p>
     <div class="bar"><button class="ghost" id="tourplay">Ver recorrido</button><button class="ghost" id="vidv">Video vertical</button><button class="ghost" id="vidh">Video horizontal</button></div>
     <div class="vprog" id="vprog" hidden><div class="tp"><i></i></div><span>Generando video… 0 %</span></div></section>
@@ -1606,6 +1606,17 @@ $('#impf').onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target
   catch(err){const c=err&&err.code;m.textContent=c==='not_granted'||c==='sampling_disabled'?'La lectura con IA no está habilitada en esta vista.':c==='rate_limited'?'Demasiados pedidos seguidos: probá en un rato.':c==='image_rejected'?'No se pudo usar esa imagen: probá con otra (JPG o PNG).':c==='invalid_json'?'La respuesta no vino en el formato esperado. Probá de nuevo.':'No se pudo leer el plano. Probá de nuevo.';
     if(c==='not_granted'||c==='sampling_disabled')$('#imp').hidden=true}};
 window.__importPlan=importPlan;
+// Plano medido con Cinta Interior: archivo «Para Planos 3D» (paredes por su eje, aberturas, ambientes y alto)
+$('#cintaf').onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;const m=$('#cintam');
+  let j=null;try{j=JSON.parse(await f.text())}catch(er){}
+  if(j&&!j.walls&&(j.segs||j.medidas||j.ambientes)){m.textContent='Ese es el archivo de Cinta. Abrilo en Cinta Interior y bajá el plano con «⬇ Para Planos 3D».';return}
+  const num=v=>typeof v==='number'&&isFinite(v),pt=v=>Array.isArray(v)&&v.length===2&&num(v[0])&&num(v[1]);
+  const walls=(j&&Array.isArray(j.walls)?j.walls:[]).filter(w=>pt(w.a)&&pt(w.b)).map(w=>({a:[...w.a],b:[...w.b],o:(Array.isArray(w.o)?w.o:[]).filter(o=>o&&(o.t==='door'||o.t==='win')&&num(o.p)).map(o=>({t:o.t,p:o.p,w:num(o.w)&&o.w>0.3?o.w:OP[o.t].w,...(o.t==='win'&&num(o.a)?{a:o.a}:{})}))}));
+  if(!walls.length){m.textContent='Ese archivo no tiene un plano para abrir.';return}
+  const rooms=(Array.isArray(j.rooms)?j.rooms:[]).filter(r=>r&&num(r.x)&&num(r.y)).map(r=>({x:r.x,y:r.y,n:String(r.n||'Ambiente').slice(0,24),f:r.f||'porcelanato'}));
+  const cfg=Object.assign({},st.cfg||{},j.cfg&&num(j.cfg.h)?{h:j.cfg.h}:{});
+  push();st={walls,items:[],rooms,cfg};sel=null;chain=null;chainStart=null;changed();fit();recenter();
+  m.textContent='Listo: '+walls.length+' paredes y '+rooms.length+' ambientes'+(j.nombre?' de «'+String(j.nombre).slice(0,40)+'»':'')+'. Revisá y ajustá con Editar.';flash('Plano medido cargado')};
 
 (async()=>{if(MODE!=='artifact'||!window.claude||!claude.use)return;
   try{const d=await claude.use('db');if(d){db=d;store=cloudStore;$('#cloud').textContent='Proyectos guardados en la nube';openHash()}}catch(e){}

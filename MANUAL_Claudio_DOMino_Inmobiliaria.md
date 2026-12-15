@@ -130,3 +130,9 @@ La pantalla de ingreso muestra un solo botón dorado **Ingresar**. Al tocarlo, e
   - *«No me llegó el mail»*: que revise spam o promociones y que vuelva a ingresar (se manda otro). Si sigue sin llegar, que use «Olvidé mi contraseña»: ese mail también confirma el correo.
   - *«Me dice que falta confirmar pero ya toqué el enlace»*: que cierre la app y vuelva a ingresar con su clave.
   - *«Dice que el correo ya tenía cuenta»* (al dar de alta a alguien): la persona conserva su clave. Si no la recuerda, o no fue ella quien creó esa cuenta, que use «Olvidé mi contraseña»: al cambiar la clave se cierra cualquier otra sesión.
+
+## Plano medido con Cinta Interior (15/12/2026)
+- En el editor de planos (menú «Proyecto y datos»), la sección **Plano medido** tiene «Abrir plano medido con Cinta».
+- En Cinta Interior, pestaña Plano, se toca «⬇ Para Planos 3D» (en el plano de un ambiente o en el plano completo) y se abre acá ese archivo.
+- Carga paredes de 15 cm por su eje, puertas, ventanas con su antepecho, el nombre de cada ambiente y el alto de techo. Reemplaza el plano actual de la propiedad (se puede deshacer). Después se ajusta con Editar y se guarda como siempre.
+- Si se elige el archivo propio de Cinta (no el «Para Planos 3D»), avisa que hay que bajarlo desde Cinta con ese botón.
