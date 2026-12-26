@@ -22,6 +22,7 @@ button{min-height:46px;border:0;border-radius:4px;background:var(--or);color:#0A
 button.sec{background:transparent;color:var(--or);border:1px solid var(--or)}button:disabled{opacity:.5;cursor:wait}
 .fila{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}.dos{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media(max-width:480px){.dos{grid-template-columns:1fr}}
+@media(min-width:1000px){main:has(#s-app:not([hidden])){max-width:1120px}#s-app:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:0 24px;align-items:start}}
 .msg{margin-top:12px;font-size:14px;white-space:pre-wrap}.msg.ok{color:var(--ok)}.msg.er{color:var(--er)}
 .neg{border-top:1px solid var(--fil);padding:12px 0}.neg:first-child{border-top:0}.neg b{color:var(--tx)}.neg small{color:var(--mut);display:block}
 .tag{display:inline-block;border:1px solid var(--or);color:var(--or);border-radius:3px;padding:0 8px;font-size:12px;margin-left:6px}.tag.activo{border-color:var(--ok);color:var(--ok)}.tag.suspendido{border-color:var(--er);color:var(--er)}

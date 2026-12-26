@@ -136,3 +136,15 @@ La pantalla de ingreso muestra un solo botón dorado **Ingresar**. Al tocarlo, e
 - En Cinta Interior, pestaña Plano, se toca «⬇ Para Planos 3D» (en el plano de un ambiente o en el plano completo) y se abre acá ese archivo.
 - Carga paredes de 15 cm por su eje, puertas, ventanas con su antepecho, el nombre de cada ambiente y el alto de techo. Reemplaza el plano actual de la propiedad (se puede deshacer). Después se ajusta con Editar y se guarda como siempre.
 - Si se elige el archivo propio de Cinta (no el «Para Planos 3D»), avisa que hay que bajarlo desde Cinta con ese botón.
+
+## Uso en la computadora (26/12/2026)
+- Desde 1000 px de ancho la app usa una vista propia de PC. En el celular se ve y funciona igual que siempre.
+- **Menú a la izquierda, siempre visible:** «Captar propiedad», Panel, Personas y Herramientas. La Dirección ve además Equipo y Datos de la inmobiliaria. Abajo figura quién ingresó y el botón **Salir** (en el celular se sale tocando las iniciales).
+- **Panel:** a la izquierda, las propiedades en filas (foto, datos y acciones); a la derecha, lo que hay que atender: Para hoy, Contratos por vencer, Ajustes de alquiler y consultas. En ventanas angostas, todo queda en una sola columna.
+- **Contrato, Fotos, Seguimiento y Ajustar alquiler** son botones debajo de cada propiedad: al hacer clic se abren a lo ancho.
+- **Captar desde la PC:** se elige una foto guardada en la computadora o se la arrastra al recuadro.
+- **Personas:** buscador y filtros en una línea, una fila por persona y formularios en columnas.
+
+**Para responder por voz:** "¿Cómo salgo en la computadora?" → Abajo a la izquierda, hacé clic en «Salir».
+
+**Dirección de arte usada:** concepto «el plano del arquitecto»; estructura «tablero de control» (barra lateral, filas en vez de tarjetas); gesto: corte en ángulo que divide foto y acceso en la pantalla de ingreso de la PC.

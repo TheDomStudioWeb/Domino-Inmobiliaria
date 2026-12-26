@@ -15,13 +15,13 @@
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="app.css">
 </head>
-<body>
+<body data-pantalla="herramientas">
 <div class="page">
   <div class="head">
     <a class="back" href="dashboard.html" aria-label="Volver al panel"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a>
     <h2>Herramientas</h2>
   </div>
-  <p class="meta" style="margin-bottom:12px">Funcionan en este teléfono: los documentos que cargue acá no se suben ni se guardan en ningún servidor.</p>
+  <p class="meta" style="margin-bottom:12px">Funcionan en <span class="cel">este teléfono</span><span class="pc">esta computadora</span>: los documentos que cargue acá no se suben ni se guardan en ningún servidor.</p>
   <p class="msg" id="aviso" role="status" hidden></p>
 
   <div class="tools">
@@ -43,7 +43,7 @@
       <p>Fotos, PDF y Word en un solo PDF, en el orden que elija. Sirve para armar el legajo del propietario o del inquilino.</p>
       <div class="seg">
         <label class="btn sm" style="cursor:pointer">Elegir archivos<input class="sr" type="file" id="pdf-archivos" accept="image/*,application/pdf,.pdf,.docx,.doc" multiple></label>
-        <label class="btn line sm" style="cursor:pointer">Sacar una foto<input class="sr" type="file" id="pdf-camara" accept="image/*" capture="environment"></label>
+        <label class="btn line sm cel" style="cursor:pointer">Sacar una foto<input class="sr" type="file" id="pdf-camara" accept="image/*" capture="environment"></label>
       </div>
       <p>Se pueden unir fotos, PDF y Word (.docx). Excel, PowerPoint, ZIP y audio no: conviene pasarlos a PDF desde su programa.</p>
       <div class="tool-out" id="pdf-aviso" aria-live="polite"></div>
