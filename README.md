@@ -11,6 +11,8 @@ Desarrollado por [The DOM Studio Web](https://thedomstudioweb.github.io/) · Wha
 | `index.html` | Ingreso de agentes (demo: no hay cuentas reales) |
 | `dashboard.html` | Panel: resumen, propiedades en gestión, leads, aviso al propietario por WhatsApp |
 | `captura.html` | Captación: foto con la cámara, dirección y tipo de operación |
+| `propiedad.html` / `propiedad.js` | Ficha de la propiedad: datos, cobros, liquidación, garantías, reclamos y tasación |
+| `cobranza.js` / `contrato.js` / `papel.js` | Cuentas del alquiler, contrato y sus renovaciones, y documentos en PDF |
 | `equipo.html` | Alta y baja de personas del equipo (solo Dirección) |
 | `herramientas.html` | Hoja A4 de DNI, unificador de PDF y copia de seguridad |
 | `personas.html` | Fichas de propietarios e inquilinos: datos, notas, búsqueda y contacto por WhatsApp |
