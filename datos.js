@@ -13,6 +13,11 @@ const hoy = () => Date.now();
 
 // Devuelve el contexto de la pantalla o null si no puede entrar (ya redirigió).
 export async function iniciar() {
+  const ctx = await abrirContexto();
+  if (ctx && window.DI.menu) window.DI.menu(ctx); // menú lateral de la PC: completa los enlaces según el nivel
+  return ctx;
+}
+async function abrirContexto() {
   if (esDemo()) {
     const DI = window.DI;
     return {

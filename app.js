@@ -94,6 +94,25 @@
     });
   };
 
+  // Menú lateral para la PC (en el celular no se ve: lo maneja app.css). Cada pantalla dice cuál es con <body data-pantalla="…">.
+  var pantalla = document.body && document.body.getAttribute('data-pantalla');
+  if (pantalla) {
+    var enlace = function (id, href, texto, oculto) { return '<a href="' + href + '" id="lado-' + id + '"' + (id === pantalla ? ' aria-current="page"' : '') + (oculto ? ' hidden' : '') + '>' + texto + '</a>'; };
+    document.body.insertAdjacentHTML('afterbegin', '<aside class="lado"><a class="lado-marca" href="dashboard.html"><b>DOMino</b><span>Inmobiliaria</span></a>'
+      + '<a class="btn" href="captura.html"' + (pantalla === 'captura' ? ' aria-current="page"' : '') + '>Captar propiedad</a>'
+      + '<nav aria-label="Menú">' + enlace('panel', 'dashboard.html', 'Panel') + enlace('personas', 'personas.html', 'Personas') + enlace('herramientas', 'herramientas.html', 'Herramientas')
+      + enlace('equipo', 'equipo.html', 'Equipo', true) + enlace('config', 'config.html', 'Datos de la inmobiliaria', true) + enlace('centros', 'centros/', 'Alta de inmobiliarias', true) + '</nav>'
+      + '<div class="lado-pie"><p id="lado-quien"></p><button type="button" id="lado-salir" hidden>Salir</button></div></aside>');
+    // La llama datos.js cuando ya se sabe quién ingresó.
+    D.menu = function (ctx) {
+      var el = function (id) { return document.getElementById('lado-' + id); };
+      el('equipo').hidden = !(ctx.esSenior || ctx.esSuperadmin); el('config').hidden = !ctx.esSenior; el('centros').hidden = !ctx.esSuperadmin;
+      var persona = ctx.sesion && ctx.sesion.perfil.nombre_display;
+      el('quien').innerHTML = '<b>' + D.esc(persona || ctx.nombre) + '</b>' + (persona ? D.esc(ctx.nombre) + '<br>' + D.esc(D.ROLES[ctx.rol] || '') : 'Datos de ejemplo');
+      el('salir').hidden = false; el('salir').onclick = function () { ctx.salir(); };
+    };
+  }
+
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
   }
