@@ -35,8 +35,14 @@ button{font:inherit;color:inherit}
 .msg{min-height:1.4em;margin-top:12px;font-size:.88rem;color:var(--mut)} .msg.er{color:var(--er)} .msg.ok{color:var(--ok)}
 
 /* ---- Login ---- */
-.login{min-height:100svh;display:flex;flex-direction:column;justify-content:center;padding-block:32px}
-.login .logo{width:min(220px,62vw);margin:0 auto 8px;mix-blend-mode:lighten}
+/* La foto va arriba, con corte en ángulo; desde 1000 px pasa a la izquierda (ver más abajo) */
+.ingreso::before{content:"";display:block;height:clamp(210px,40vh,560px);background:url(sitio/imagenes/hero.webp) 78% 62%/cover;clip-path:polygon(0 0,100% 0,100% calc(100% - 13vw),0 100%)}
+.login{display:flex;flex-direction:column;padding-block:0 32px}
+.login .logo{width:min(190px,56vw);height:auto;margin:0 auto 8px;mix-blend-mode:lighten}
+@media (min-width:600px) and (max-width:999px) and (max-height:480px) and (orientation:landscape){ /* celular acostado */
+  .ingreso::before{position:fixed;inset:0 42% 0 0;height:auto;clip-path:polygon(0 0,100% 0,calc(100% - 9vw) 100%,0 100%)}
+  .login.page{width:42%;margin:0 0 0 58%}
+}
 .login h1{font:600 1.05rem/1.2 var(--serif);letter-spacing:.2em;text-transform:uppercase;text-align:center;color:var(--gold);margin-bottom:6px}
 .login .sub{text-align:center;color:var(--mut);font-size:.85rem;margin-bottom:28px}
 .demo-note{margin-top:18px;padding:12px 14px;border:1px solid var(--line);background:var(--panel-2);color:var(--mut);font-size:.8rem;border-radius:4px}
@@ -267,8 +273,8 @@ select.mini{width:100%;min-height:42px;margin:0 0 10px;padding:0 10px;background
   .venc .btn.ok:hover{background:var(--ok);color:#0A0A0A}
 
   /* Ingreso: foto y acceso en dos planos, con corte en ángulo */
-  .ingreso::before{content:"";position:fixed;inset:0 42% 0 0;background:url(sitio/imagenes/hero.webp) center/cover;clip-path:polygon(0 0,100% 0,calc(100% - 9vw) 100%,0 100%)}
-  .login.page{display:flex;width:42%;max-width:none;margin:0 0 0 58%;padding-inline:clamp(32px,4vw,80px)}
+  .ingreso::before{position:fixed;inset:0 42% 0 0;height:auto;background-position:center;clip-path:polygon(0 0,100% 0,calc(100% - 9vw) 100%,0 100%)}
+  .login.page{display:flex;justify-content:center;min-height:100svh;width:42%;max-width:none;margin:0 0 0 58%;padding-block:32px;padding-inline:clamp(32px,4vw,80px)}
   .login>*{width:100%;max-width:380px;margin-inline:auto}
   .login>.logo{width:200px}
   .login .btn{letter-spacing:.02em;text-transform:none;font-size:.95rem}
