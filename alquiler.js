@@ -1,7 +1,7 @@
 // DOMino Inmobiliaria · alquileres: valor, ajuste periódico por IPC (traído o a mano) e historial.
 // El IPC se pide a la API de series de tiempo del Estado (datos.gob.ar, datos del INDEC). El código de la serie está acá arriba para poder
 // cambiarlo; la pantalla siempre muestra qué serie es y cuál es el último mes disponible, y el porcentaje se puede escribir a mano.
-export const IPC_SERIE = '101.1_I2NG_2016_M_22';
+export const IPC_SERIE = '148.3_INIVELNAL_DICI_M_26'; // IPC nacional, nivel general, base dic 2016 (la de GBA quedó cortada en julio de 2020)
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 export const mesTexto = (ym) => { const p = String(ym).split('-'); return (MESES[+p[1] - 1] || p[1]) + ' ' + p[0]; };
 export const dinero = (n) => '$ ' + Math.round(Number(n) || 0).toLocaleString('es-AR');
@@ -13,7 +13,7 @@ export const aPorc = (t) => { const s = String(t == null ? '' : t).trim().replac
 export const acumular = (pcts) => (pcts.reduce((a, x) => a * (1 + x / 100), 1) - 1) * 100;
 
 export async function traerIPC(serie, cant) {
-  const url = 'https://apis.datos.gob.ar/series/api/series/?ids=' + (serie || IPC_SERIE) + ':percent_change&limit=' + (cant || 8) + '&sort=desc&format=json';
+  const url = 'https://apis.datos.gob.ar/series/api/series/?ids=' + (serie || IPC_SERIE) + ':percent_change&limit=' + (cant || 36) + '&sort=desc&format=json';
   const c = new AbortController(), t = setTimeout(() => c.abort(), 15000);
   try {
     const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw new Error('http ' + r.status);
@@ -23,6 +23,22 @@ export async function traerIPC(serie, cant) {
     const f = j.meta && j.meta[1] && j.meta[1].field;
     return { meses, desc: (f && f.description) || '' };
   } finally { clearTimeout(t); }
+}
+
+// Meses: «2026-09» -> número corrido (para restar y sumar meses) y al revés.
+const aNum = (ym) => { const p = String(ym).split('-'); return +p[0] * 12 + +p[1] - 1; };
+const aYm = (n) => Math.floor(n / 12) + '-' + ('0' + (n % 12 + 1)).slice(-2);
+// Último mes con IPC publicado a una fecha AAAA-MM-DD: el INDEC publica cada mes hacia mediados del siguiente.
+export const ultimoPublicado = (iso) => aYm(aNum(iso) - (+String(iso).slice(8, 10) >= 15 ? 1 : 2));
+
+// Lista de meses para elegir, del más nuevo al más viejo: { mes, pct (null = falta, se escribe a mano), marcado }.
+// Marca tantos meses como el plazo del contrato, hasta el último publicado a la fecha del ajuste (o a hoy, si el ajuste todavía no llegó).
+export function mesesDelAjuste(meses, plazo, prox, hoy) {
+  const n = Number(plazo) || 3, val = {}; meses.forEach(m => { val[m.mes] = m.pct; });
+  const ultimo = aNum(meses[0].mes), alDia = Math.max(ultimo, aNum(ultimoPublicado(hoy)));
+  const fin = prox && prox < hoy ? Math.min(alDia, aNum(ultimoPublicado(prox))) : alDia, lista = [];
+  for (let i = alDia; i > Math.min(fin - n, alDia - 6); i--) { const mes = aYm(i); lista.push({ mes, pct: mes in val ? val[mes] : null, marcado: i <= fin && i > fin - n }); }
+  return { lista, atraso: alDia - ultimo };
 }
 
 // Estado del próximo ajuste (para chips y avisos).
@@ -50,23 +66,35 @@ export function panelAjuste(p, o) {
   const q = c => det.querySelector('.' + c), msg = (t, k) => { q('a-m').className = 'msg a-m ' + (k || ''); q('a-m').textContent = t; };
   let usados = '';
   const recalcular = () => { const v = aPorc(q('a-pct').value); if (v !== null && p.alq_monto) q('a-nuevo').value = Math.round(p.alq_monto * (1 + v / 100)); };
-  q('a-pct').addEventListener('input', () => { usados = ''; recalcular(); });
+  q('a-pct').addEventListener('input', () => { usados = ''; msg(''); recalcular(); });
+  // Acumula los meses marcados. Si a alguno le falta el dato, no calcula nada: avisa cuál hay que completar.
   const desdeLista = () => {
-    const marcados = [...det.querySelectorAll('.a-lista input:checked')]; if (!marcados.length) return;
-    const pct = acumular(marcados.map(x => parseFloat(x.value)));
+    const marcados = [...det.querySelectorAll('.a-lista input[type=checkbox]:checked')], faltan = [], pcts = [];
+    marcados.forEach(x => { const m = x.closest('.a-mes').querySelector('.a-mano'), v = m ? aPorc(m.value) : parseFloat(x.value); if (v === null) faltan.push(x.dataset.mes); else pcts.push(v); });
+    usados = '';
+    if (faltan.length || !marcados.length) {
+      q('a-pct').value = ''; q('a-nuevo').value = '';
+      return msg(faltan.length ? 'Falta el IPC de ' + faltan.reverse().join(', ') + '. Complete la lista para calcular el nuevo alquiler.' : 'Marque los meses que corresponden según el contrato.', 'er');
+    }
+    msg('');
     usados = marcados.map(x => x.dataset.mes).reverse().join(', ');
-    q('a-pct').value = String(Math.round(pct * 100) / 100).replace('.', ','); recalcular();
+    q('a-pct').value = String(Math.round(acumular(pcts) * 100) / 100).replace('.', ','); recalcular();
   };
   q('a-ipc').onclick = async () => {
     const b = q('a-ipc'); b.disabled = true; b.textContent = 'Buscando…'; msg('');
     try {
-      const r = await traerIPC();
-      const hoy = new Date(), ultimo = r.meses[0].mes.split('-'), atraso = (hoy.getFullYear() - +ultimo[0]) * 12 + (hoy.getMonth() + 1 - +ultimo[1]);
-      q('a-lista').innerHTML = '<p class="meta" style="margin:8px 0">Serie: ' + esc(r.desc || IPC_SERIE) + '.<br>Último dato disponible: <b>' + mesTexto(r.meses[0].mes) + '</b>. ' + (atraso > 2 ? '<span style="color:var(--er)">Hay datos más nuevos del INDEC que esta serie todavía no incluye: cargue el porcentaje a mano si hace falta.</span> ' : '')
-        + 'Elija los meses que corresponden según el contrato.</p>'
-        + r.meses.slice(0, 6).map((m, i) => '<label style="display:flex;gap:10px;align-items:center;min-height:40px"><input type="checkbox" data-mes="' + mesTexto(m.mes) + '" value="' + m.pct + '"' + (i < 3 ? ' checked' : '') + '> ' + mesTexto(m.mes) + ': ' + String(Math.round(m.pct * 100) / 100).replace('.', ',') + ' %</label>').join('');
-      det.querySelectorAll('.a-lista input').forEach(x => x.addEventListener('change', desdeLista)); desdeLista();
-    } catch (e) { msg('No se pudo traer el IPC. Cargue el porcentaje a mano.', 'er'); }
+      const r = await traerIPC(), d = new Date(), hoy = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+      const { lista, atraso } = mesesDelAjuste(r.meses, p.alq_ajuste_meses, prox, hoy);
+      if (atraso > 6) throw new Error('serie atrasada'); // la serie dejó de actualizarse: mejor a mano que con datos viejos
+      q('a-lista').innerHTML = '<p class="meta" style="margin:8px 0">Serie: ' + esc((r.desc || IPC_SERIE).replace(/\.$/, '')) + '.<br>Último dato disponible: <b>' + mesTexto(r.meses[0].mes) + '</b>. '
+        + (atraso ? 'Los meses que faltan se escriben a mano, con el dato del INDEC. ' : '')
+        + 'Quedan marcados ' + (Number(p.alq_ajuste_meses) || 3) + ' meses' + (p.alq_ajuste_meses ? ', según el plazo del contrato' : '') + '. Revise que sean los que corresponden.</p>'
+        + lista.map(m => { const t = mesTexto(m.mes);
+          return '<div class="a-mes" style="display:flex;gap:10px;align-items:center;min-height:' + (m.pct === null ? 60 : 44) + 'px"><label style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" data-mes="' + t + '" value="' + (m.pct === null ? '' : m.pct) + '"' + (m.marcado ? ' checked' : '') + '> ' + t + ':' + (m.pct === null ? '' : ' ' + String(Math.round(m.pct * 100) / 100).replace('.', ',') + ' %') + '</label>'
+            + (m.pct === null ? '<span class="field" style="display:flex;gap:8px;align-items:center;margin:0"><input class="a-mano" inputmode="decimal" autocomplete="off" placeholder="Falta" aria-label="IPC de ' + t + ' en porcentaje" style="width:96px"> %</span>' : '') + '</div>'; }).join('');
+      det.querySelectorAll('.a-lista input[type=checkbox]').forEach(x => x.addEventListener('change', desdeLista));
+      det.querySelectorAll('.a-mano').forEach(x => x.addEventListener('input', desdeLista)); desdeLista();
+    } catch (e) { q('a-lista').innerHTML = ''; msg('No se pudo traer el IPC al día. Cargue el porcentaje a mano.', 'er'); }
     b.disabled = false; b.textContent = 'Traer IPC';
   };
   q('a-ok').onclick = async () => {
