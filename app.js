@@ -11,10 +11,13 @@
   function mas(n) { var d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   var SEED = {
     props: [
-      { id: 'p1', titulo: 'Residencia en Vistalba',        estado: '3 visitas esta semana', img: 'imagenes/house-1.webp' },
-      { id: 'p2', titulo: 'Departamento en Quinta Sección', estado: '1 oferta recibida',     img: 'imagenes/house-2.webp' },
-      { id: 'p3', titulo: 'Lote en barrio privado',         estado: 'En promoción inicial',  img: 'imagenes/lote.webp' },
-      { id: 'p4', titulo: 'Casa con pileta en Luján',       estado: 'Contrato en revisión',  img: 'imagenes/house-4.webp', operacion: 'Alquiler', propietario: 'Marta Quiroga', propietario_id: 'f1', inquilino_id: 'f2', contrato_inicio: mas(-320), contrato_vence: mas(45), alq_monto: 420000, alq_ajuste_meses: 3, alq_indice: 'IPC', alq_ultimo_ajuste: mas(-88) }
+      { id: 'p1', titulo: 'Residencia en Vistalba',        estado: '3 visitas esta semana', img: 'imagenes/house-1.webp', operacion: 'Venta exclusiva', precio: 240000, moneda: 'U$S', sup_cubierta: 210, sup_terreno: 640, dormitorios: 4, banos: 3, cocheras: 2 },
+      { id: 'p2', titulo: 'Departamento en Quinta Sección', estado: '1 oferta recibida',     img: 'imagenes/house-2.webp', operacion: 'Venta exclusiva', precio: 98000, moneda: 'U$S', sup_cubierta: 72, dormitorios: 2, banos: 1 },
+      { id: 'p3', titulo: 'Lote en barrio privado',         estado: 'En promoción inicial',  img: 'imagenes/lote.webp', operacion: 'Venta exclusiva', precio: 45000, moneda: 'U$S', sup_terreno: 500 },
+      { id: 'p4', titulo: 'Casa con pileta en Luján',       estado: 'Alquilada',             img: 'imagenes/house-4.webp', operacion: 'Alquiler', propietario: 'Marta Quiroga', propietario_id: 'f1', inquilino_id: 'f2', contrato_inicio: mas(-320), contrato_vence: mas(45), alq_monto: 420000, alq_ajuste_meses: 3, alq_indice: 'IPC', alq_ultimo_ajuste: mas(-88), sup_cubierta: 140, dormitorios: 3, banos: 2,
+        alq_dia: 10, alq_comision: 8, cobros_desde: mas(-31).slice(0, 7),
+        cobros: { c1: { fecha: mas(-28), periodo: mas(-31).slice(0, 7), concepto: 'Alquiler', monto: 300000, medio: 'Transferencia', nota: '', inquilino: 'Diego Paz' } },
+        reclamos: { r1: { fecha: mas(-3), titulo: 'Pierde la canilla de la cocina', estado: 'Abierto', nota: '' } } }
     ],
     fichas: [
       { id: 'f1', tipo: 'propietario', nombre: 'Marta Quiroga', telefono: '', email: '', dni: '', domicilio: 'Luján de Cuyo', notas: 'Prefiere que la llamen por la tarde.' },
@@ -22,12 +25,21 @@
     ],
     leads: [
       { id: 'l1', nombre: 'Laura Benítez', detalle: 'Quiere tasar una casa en Chacras', seg_fecha: mas(0), seg_nota: 'Llamar para coordinar la visita' },
-      { id: 'l2', nombre: 'Familia Sosa',  detalle: 'Consulta por el departamento de Quinta Sección' }
+      { id: 'l2', nombre: 'Familia Sosa',  detalle: 'Consulta por el departamento de Quinta Sección', prop_id: 'p2', prop_titulo: 'Departamento en Quinta Sección' }
     ]
   };
 
   D.ROLES = { senior: 'Dirección', semisenior: 'Corredor', asistente: 'Gestor' };
-  D.ESTADOS = ['Nueva', 'En promoción', 'Con oferta', 'Reservada', 'Contrato en revisión', 'Cerrada'];
+  D.ESTADOS = ['Nueva', 'En promoción', 'Con oferta', 'Reservada', 'Contrato en revisión', 'Alquilada', 'Cerrada'];
+  // Estado sin la operación («Nueva · Alquiler» -> «Nueva») y grupo del panel: en gestión, alquilada o cerrada.
+  D.base = function (p) { return String(p.estado || '').split(' · ')[0]; };
+  D.grupo = function (p) {
+    var b = D.base(p), n = D.dias(p.contrato_vence);
+    if (p.operacion === 'Alquiler' && (b === 'Alquilada' || (b === 'Cerrada' && p.inquilino_id && n !== null && n >= 0))) return 'alquilada';
+    return b === 'Cerrada' ? 'cerrada' : 'gestion';
+  };
+  // Texto para buscar: sin mayúsculas ni acentos.
+  D.norm = function (t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(); };
 
   D.load = function () {
     try { var d = JSON.parse(localStorage.getItem(KEY)); if (d && d.props && d.leads) { d.fichas = d.fichas || []; return d; } } catch (e) {}

@@ -19,12 +19,14 @@
     <a class="back" href="dashboard.html" aria-label="Volver al panel"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a>
     <h2>Datos de la inmobiliaria</h2>
   </div>
-  <p class="sub" style="color:var(--mut);margin:0 0 20px">Estos datos se usan en los mensajes de WhatsApp que el equipo envía a propietarios y consultas.</p>
+  <p class="sub" style="color:var(--mut);margin:0 0 20px">Estos datos se usan en los mensajes de WhatsApp y en los recibos, liquidaciones y tasaciones en PDF.</p>
 
   <form id="f" novalidate>
     <div class="field"><label for="nc">Nombre comercial</label><input id="nc" autocomplete="off" placeholder="Ej.: Martín Propiedades"></div>
     <div class="field"><label for="tel">WhatsApp de la inmobiliaria</label><input id="tel" type="tel" inputmode="tel" autocomplete="off" placeholder="2615551234 (con código de área, sin 0 ni 15)"></div>
     <div class="field"><label for="dir">Dirección o zona (opcional)</label><input id="dir" autocomplete="off" placeholder="Ej.: Godoy Cruz, Mendoza"></div>
+    <div class="field"><label for="cm">Corredor que firma las tasaciones (opcional)</label><input id="cm" autocomplete="off" placeholder="Nombre y apellido"></div>
+    <div class="field"><label for="mt">Matrícula (opcional)</label><input id="mt" autocomplete="off" placeholder="Ej.: 1234"></div>
     <button class="btn" type="submit" id="go">Guardar</button>
     <p class="msg" id="msg" role="status" aria-live="polite"></p>
   </form>
@@ -39,14 +41,14 @@ const msg = (t, k) => { $('msg').className = 'msg ' + (k || ''); $('msg').textCo
   if (esDemo()) { location.replace('dashboard.html'); return; }
   const ctx = await iniciar(); if (!ctx) return;
   if (!ctx.esSenior) { location.replace('dashboard.html'); return; }
-  $('nc').value = ctx.config.nombre_comercial || ctx.nombre || ''; $('tel').value = ctx.config.telefono || ''; $('dir').value = ctx.config.direccion || '';
+  $('nc').value = ctx.config.nombre_comercial || ctx.nombre || ''; $('tel').value = ctx.config.telefono || ''; $('dir').value = ctx.config.direccion || ''; $('cm').value = ctx.config.corredor || ''; $('mt').value = ctx.config.matricula || '';
   $('f').addEventListener('submit', async e => {
     e.preventDefault();
     const nc = $('nc').value.trim(), t = $('tel').value.trim(), d = $('dir').value.trim();
     if (nc.length < 2) return msg('Escriba el nombre comercial.', 'er');
     if (t && !DI.tel(t)) return msg('Revise el WhatsApp: código de área y número, sin 0 ni 15.', 'er');
     $('go').disabled = true; msg('Guardando…');
-    try { await ctx.guardarConfig({ nombre_comercial: nc, telefono: t ? DI.tel(t) : '', direccion: d }); msg('Guardado.', 'ok'); }
+    try { await ctx.guardarConfig({ nombre_comercial: nc, telefono: t ? DI.tel(t) : '', direccion: d, corredor: $('cm').value.trim(), matricula: $('mt').value.trim() }); msg('Guardado.', 'ok'); }
     catch (err) { msg('No se pudo guardar (' + (err.code || err.message) + ').', 'er'); }
     $('go').disabled = false;
   });

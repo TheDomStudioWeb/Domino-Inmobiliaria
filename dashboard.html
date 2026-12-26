@@ -37,9 +37,19 @@
   <h3 class="sec" id="hoy" hidden>Para hoy</h3>
   <div class="venc" id="hoylista"></div>
 
-  <h3 class="sec" id="propiedades">En gestión activa</h3>
+  <h3 class="sec" id="propiedades">Propiedades</h3>
   <div class="field" id="filtro-box" hidden><label for="filtro">Ver</label><select id="filtro"><option value="">Todo el equipo</option></select></div>
-  <div class="carousel" id="props" tabindex="0" aria-label="Propiedades en gestión"></div>
+  <div id="zona">
+    <div class="field" id="buscar-box"><label for="buscar" class="sr">Buscar una propiedad</label><input id="buscar" type="search" autocomplete="off" placeholder="Buscar por dirección o persona"></div>
+    <div class="filtros" id="grupos" role="group" aria-label="Mostrar"></div>
+    <div class="carousel" id="props" tabindex="0" aria-label="Propiedades"></div>
+  </div>
+
+  <h3 class="sec" id="cobros" hidden>Alquileres por cobrar</h3>
+  <div class="venc" id="cobrar"></div>
+
+  <h3 class="sec" id="reclamos" hidden>Reclamos abiertos</h3>
+  <div class="venc" id="recl"></div>
 
   <h3 class="sec" id="contratos" hidden>Contratos por vencer</h3>
   <div class="venc" id="venc"></div>
@@ -56,6 +66,7 @@
       <div class="field"><label for="ln">Nombre</label><input id="ln" autocomplete="off" placeholder="Nombre y apellido"></div>
       <div class="field"><label for="lt">WhatsApp (con código de área, sin 0 ni 15)</label><input id="lt" inputmode="tel" autocomplete="off" placeholder="2615551234"></div>
       <div class="field"><label for="ld">Qué consulta</label><input id="ld" autocomplete="off" placeholder="Ej.: Quiere tasar una casa en Chacras"></div>
+      <div class="field"><label for="lprop">Propiedad que le interesa (opcional)</label><select id="lprop"></select></div>
       <div class="field" id="lasig-box" hidden><label for="lasig">A cargo de</label><select id="lasig"></select></div>
       <button class="btn" type="submit">Guardar consulta</button><p class="msg" id="lm" role="status"></p>
     </form>
@@ -82,39 +93,55 @@
 <script src="app.js"></script>
 <script type="module">
 import { iniciar } from './datos.js';
-import { dinero, aMonto, panelAjuste, chipAjuste } from './alquiler.js';
+import { dinero, panelAjuste, chipAjuste } from './alquiler.js';
 import { panelSeg, chipSeg } from './seguimiento.js';
 import { panelFotos } from './fotos.js';
+import { panelContrato } from './contrato.js';
+import { deuda, enCobro, mesDe, mesLargo, hoyIso, plata, lista } from './cobranza.js';
 const $ = id => document.getElementById(id);
 const WAI = '<svg viewBox="0 0 24 24"><path d="M4 20l1.3-4.2A8 8 0 1 1 8.4 18.7z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-.8.8c-.9-.4-1.6-1.1-2-2l.8-.8-1-2z"/></svg>';
 const DI = window.DI;
-let ctx = null;
+let ctx = null, grupo = 'gestion', verTodos = false;
+const GRUPOS = [['gestion', 'En gestión'], ['alquilada', 'Alquiladas'], ['cerrada', 'Cerradas'], ['', 'Todas']];
 
-async function pintar() {
+// Opciones de propiedades para unir una consulta.
+const opProps = (props, sel, vacio) => '<option value="">' + vacio + '</option>' + props.filter(p => DI.grupo(p) === 'gestion' || p.id === sel).map(p => '<option value="' + DI.esc(p.id) + '"' + (p.id === sel ? ' selected' : '') + '>' + DI.esc(p.titulo) + '</option>').join('');
+const abrir = (p, parte, texto, clase) => { const a = document.createElement('a'); a.className = clase; a.href = 'propiedad.html?p=' + encodeURIComponent(p.id) + '#' + parte; a.textContent = texto; return a; };
+
+// Con «previos» (buscar o cambiar de grupo) redibuja sin volver a leer la base.
+let datos = null;
+async function pintar(previos) {
   let props = [], leads = [], fichas = [];
-  try { [props, leads, fichas] = await Promise.all([ctx.props(), ctx.leads(), ctx.fichas()]); }
+  try { [props, leads, fichas] = previos || await Promise.all([ctx.props(), ctx.leads(), ctx.fichas()]); datos = [props, leads, fichas]; }
   catch (e) { $('aviso').hidden = false; $('aviso').className = 'msg er'; $('aviso').textContent = 'No se pudieron leer los datos (' + (e.code || e.message) + '). Revise la conexión.'; }
   const nombres = {}; (ctx.personas || []).forEach(u => nombres[u.email] = u.nombre);
   const fx = {}; fichas.forEach(x => fx[x.id] = x);
   const f = $('filtro').value;
   leads = leads.filter(x => !x.cerrado);
   if (f) { props = props.filter(p => p.asignado === f); leads = leads.filter(x => x.asignado === f); }
-  const box = $('props'); box.innerHTML = ''; let nuevas = 0;
-  props.forEach(p => {
-    if (String(p.estado || '').indexOf('Nueva') === 0) nuevas++;
+  const nuevas = props.filter(p => DI.base(p) === 'Nueva').length, cuantas = (g) => g ? props.filter(p => DI.grupo(p) === g).length : props.length;
+  const elegida = $('lprop').value; $('lprop').innerHTML = opProps(props, elegida, 'Ninguna en particular');
+  // Buscador: mira todas las propiedades, sin importar el grupo elegido.
+  const busca = DI.norm($('buscar').value), coincide = p => DI.norm([p.titulo, p.propietario, (fx[p.inquilino_id] || {}).nombre].join(' ')).includes(busca);
+  const verProps = props.filter(p => busca ? coincide(p) : (!grupo || DI.grupo(p) === grupo));
+  $('grupos').innerHTML = GRUPOS.map(g => '<button type="button" data-g="' + g[0] + '" aria-pressed="' + (!busca && g[0] === grupo) + '">' + g[1] + ' (' + cuantas(g[0]) + ')</button>').join('');
+  $('grupos').querySelectorAll('button').forEach(b => b.onclick = () => { grupo = b.dataset.g; $('buscar').value = ''; pintar(datos); });
+  $('buscar-box').hidden = $('grupos').hidden = !props.length;
+  const box = $('props'); box.innerHTML = '';
+  verProps.forEach(p => {
     const c = document.createElement('article'); c.className = 'card';
     const im = document.createElement('div'); im.className = 'img'; im.setAttribute('role', 'img'); im.setAttribute('aria-label', p.titulo);
     if (p.img) im.style.backgroundImage = 'url("' + p.img.replace(/"/g, '%22') + '")';
     const b = document.createElement('div'); b.className = 'body';
     // Grupos de la ficha: en el celular no cambian nada (display:contents); en la PC ordenan la fila en columnas.
     const [info, mandos, paneles, enlaces] = ['info', 'mandos', 'paneles', 'enlaces'].map(k => { const g = document.createElement('div'); g.className = 'grupo ' + k; b.appendChild(g); return g; });
-    info.innerHTML = '<h3>' + DI.esc(p.titulo) + '</h3><span class="chip">' + DI.esc(p.estado) + '</span>' + (function () { const k = p.operacion === 'Alquiler' ? DI.contrato(p.contrato_vence) : null; return k ? '<span class="chip ' + k.k + '">Contrato · ' + k.t + '</span>' : ''; })() + (p.propietario ? '<p class="meta">Propietario: ' + DI.esc(p.propietario) + '</p>' : '') + (fx[p.inquilino_id] ? '<p class="meta">Inquilino: ' + DI.esc(fx[p.inquilino_id].nombre) + '</p>' : '') + (p.seg_fecha ? '<span class="chip ' + chipSeg(DI, p.seg_fecha).k + '">' + chipSeg(DI, p.seg_fecha).t + '</span>' : '') + (p.alq_monto ? '<p class="meta">Alquiler: ' + dinero(p.alq_monto) + (DI.proxAjuste(p) ? ' · ' + chipAjuste(DI, DI.proxAjuste(p)).t.toLowerCase() : '') + '</p>' : '') + (ctx.esSenior && p.asignado && nombres[p.asignado] ? '<p class="meta">A cargo de: ' + DI.esc(nombres[p.asignado]) + '</p>' : '');
+    info.innerHTML = '<h3>' + DI.esc(p.titulo) + '</h3>' + (p.precio && p.operacion !== 'Alquiler' ? '<p class="meta"><b>' + plata(p.precio, p.moneda) + '</b></p>' : '') + '<span class="chip">' + DI.esc(p.estado) + '</span>' + (function () { const k = p.operacion === 'Alquiler' ? DI.contrato(p.contrato_vence) : null; return k ? '<span class="chip ' + k.k + '">Contrato · ' + k.t + '</span>' : ''; })() + (p.propietario ? '<p class="meta">Propietario: ' + DI.esc(p.propietario) + '</p>' : '') + (fx[p.inquilino_id] ? '<p class="meta">Inquilino: ' + DI.esc(fx[p.inquilino_id].nombre) + '</p>' : '') + (p.seg_fecha ? '<span class="chip ' + chipSeg(DI, p.seg_fecha).k + '">' + chipSeg(DI, p.seg_fecha).t + '</span>' : '') + (p.operacion === 'Alquiler' && p.alq_monto ? '<p class="meta">Alquiler: ' + dinero(p.alq_monto) + (DI.proxAjuste(p) ? ' · ' + chipAjuste(DI, DI.proxAjuste(p)).t.toLowerCase() : '') + '</p>' : '') + (ctx.esSenior && p.asignado && nombres[p.asignado] ? '<p class="meta">A cargo de: ' + DI.esc(nombres[p.asignado]) + '</p>' : '');
     // Cambiar el estado de la operación. El Gestor no puede darla por cerrada.
     const sel = document.createElement('select'); sel.className = 'mini'; sel.setAttribute('aria-label', 'Estado de la operación');
-    const est = DI.ESTADOS.filter(e => !(ctx.rol === 'asistente' && e === 'Cerrada'));
+    const est = DI.ESTADOS.filter(e => !(ctx.rol === 'asistente' && e === 'Cerrada') && !(e === 'Alquilada' && p.operacion !== 'Alquiler'));
     const base = String(p.estado || '').split(' · ')[0];
     sel.innerHTML = '<option value="">Cambiar estado…</option>' + est.map(e => '<option' + (e === base ? ' disabled' : '') + '>' + e + '</option>').join('');
-    sel.onchange = async () => { if (!sel.value) return; try { await ctx.actualizarProp(p.id, { estado: sel.value + (p.operacion ? ' · ' + p.operacion : '') }); pintar(); } catch (err) { alert('No se pudo cambiar (' + (err.code || err.message) + ').'); } };
+    sel.onchange = async () => { if (!sel.value) return; try { await ctx.actualizarProp(p.id, { estado: sel.value + (p.operacion && sel.value !== 'Alquilada' ? ' · ' + p.operacion : '') }); pintar(); } catch (err) { alert('No se pudo cambiar (' + (err.code || err.message) + ').'); } };
     if (!(ctx.rol === 'asistente' && base === 'Cerrada')) mandos.appendChild(sel);
     if (ctx.esSenior && ctx.personas && ctx.personas.length > 1) {
       const as = document.createElement('select'); as.className = 'mini'; as.setAttribute('aria-label', 'Reasignar a');
@@ -122,36 +149,11 @@ async function pintar() {
       as.onchange = async () => { if (!as.value) return; try { await ctx.actualizarProp(p.id, { asignado: as.value }); pintar(); } catch (err) { alert('No se pudo reasignar (' + (err.code || err.message) + ').'); } };
       mandos.appendChild(as);
     }
-    // Contrato: inquilino, propietario (de las fichas) y fechas de inicio y vencimiento.
-    const inqs = fichas.filter(x => x.tipo === 'inquilino'), pros = fichas.filter(x => x.tipo === 'propietario');
-    const op = (lista, sel) => lista.map(x => '<option value="' + DI.esc(x.id) + '"' + (x.id === sel ? ' selected' : '') + '>' + DI.esc(x.nombre) + '</option>').join('');
-    const det = document.createElement('details'); det.className = 'contrato';
-    const alq = p.operacion === 'Alquiler'; // el contrato, el inquilino y el alquiler solo valen para operaciones de alquiler
-    det.innerHTML = '<summary>' + (alq ? 'Contrato e inquilino' : 'Propietario') + '</summary>'
-      + (alq ? '<div class="field"><label>Inquilino</label><select class="c-inq"><option value="">Sin inquilino</option>' + op(inqs, p.inquilino_id) + '</select></div>' : '')
-      + '<div class="field"><label>Propietario</label><select class="c-pro"><option value="">Sin ficha</option>' + op(pros, p.propietario_id) + '</select></div>'
-      + (!alq ? '' : '<div class="field"><label>Inicio del contrato</label><input class="c-ini" type="date" value="' + DI.esc(p.contrato_inicio || '') + '"></div>'
-      + '<div class="field"><label>Vence el</label><input class="c-ven" type="date" value="' + DI.esc(p.contrato_vence || '') + '"></div>'
-      + '<div class="field"><label>Alquiler actual ($)</label><input class="c-monto" inputmode="numeric" autocomplete="off" placeholder="Ej.: 420000" value="' + DI.esc(p.alq_monto || '') + '"></div>'
-      + '<div class="field"><label>Ajuste cada</label><select class="c-per">' + [[0, 'Sin ajuste'], [3, '3 meses'], [4, '4 meses'], [6, '6 meses'], [12, '12 meses']].map(x => '<option value="' + x[0] + '"' + (Number(p.alq_ajuste_meses || 0) === x[0] ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></div>'
-      + '<div class="field"><label>Índice acordado</label><select class="c-idx">' + ['IPC', 'Porcentaje fijo', 'Otro'].map(x => '<option' + ((p.alq_indice || 'IPC') === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></div>')
-      + (fichas.length ? '' : '<p class="meta">Primero cargue al inquilino y al propietario en <a href="personas.html" style="color:var(--gold)">Personas</a>.</p>')
-      + '<button class="btn sm c-go" type="button">' + (alq ? 'Guardar contrato' : 'Guardar') + '</button><p class="msg c-m" role="status"></p>';
-    const val = (s) => { const e = det.querySelector(s); return e ? e.value : ''; };
-    det.querySelector('.c-go').onclick = async () => {
-      const m = det.querySelector('.c-m'), ini = val('.c-ini'), ven = val('.c-ven'), pid = det.querySelector('.c-pro').value, iid = val('.c-inq');
-      if (alq && !iid && (ini || ven || val('.c-monto').trim())) { m.className = 'msg er c-m'; m.textContent = 'Para cargar un contrato primero elija al inquilino. Si todavía no está, cárguelo en Personas.'; return; }
-      if (ini && ven && ven < ini) { m.className = 'msg er c-m'; m.textContent = 'El vencimiento no puede ser anterior al inicio.'; return; }
-      const mt = val('.c-monto').trim(), monto = aMonto(mt);
-      if (mt && !monto) { m.className = 'msg er c-m'; m.textContent = 'Revise el alquiler: solo números.'; return; }
-      const campos = alq ? { inquilino_id: iid, propietario_id: pid, contrato_inicio: ini, contrato_vence: ven, alq_monto: monto || '', alq_ajuste_meses: Number(val('.c-per')) || 0, alq_indice: val('.c-idx') || 'IPC' } : { propietario_id: pid };
-      if (pid && fx[pid]) { campos.propietario = fx[pid].nombre; campos.propietario_tel = fx[pid].telefono || ''; }
-      try { await ctx.actualizarProp(p.id, campos); pintar(); } catch (err) { m.className = 'msg er c-m'; m.textContent = 'No se pudo guardar (' + (err.code || err.message) + ').'; }
-    };
-    paneles.appendChild(det);
+    paneles.appendChild(panelContrato({ DI, ctx, p, fichas, fx, alTerminar: () => pintar() }));
     paneles.appendChild(panelFotos({ DI, ctx, p }));
     paneles.appendChild(panelSeg({ DI, item: p, update: (c) => ctx.actualizarProp(p.id, c), alTerminar: () => pintar() }));
     if (p.operacion === 'Alquiler' && p.alq_monto) paneles.appendChild(panelAjuste(p, { DI, ctx, alTerminar: () => pintar() }));
+    enlaces.appendChild(abrir(p, 'datos', 'Abrir ficha', 'btn sm ficha-ir'));
     // Plano 3D de la propiedad: la Dirección lo dibuja y publica; el resto del equipo lo ve.
     const pl = document.createElement('a'); pl.className = 'btn line sm'; pl.style.marginBottom = '8px'; pl.href = 'plano.html?p=' + encodeURIComponent(p.id);
     pl.textContent = ctx.esSenior || ctx.demo ? 'Plano 3D' : 'Ver plano 3D'; enlaces.appendChild(pl);
@@ -160,10 +162,11 @@ async function pintar() {
     a.innerHTML = WAI + 'Notificar al propietario';
     enlaces.appendChild(a); c.appendChild(im); c.appendChild(b); box.appendChild(c);
   });
+  if (props.length && !verProps.length) box.innerHTML = '<p class="empty" style="flex:1">' + (busca ? 'Ninguna propiedad coincide con la búsqueda.' : 'No hay propiedades en este grupo.') + '</p>';
   if (!props.length) box.innerHTML = '<p class="empty" style="flex:1">Todavía no hay propiedades. <span class="cel">Toque la cámara para captar la primera.</span><span class="pc">Use «Captar propiedad», en el menú, para cargar la primera.</span></p>';
 
   // Contratos por vencer (dentro de 90 días o ya vencidos): aviso al inquilino y al propietario por WhatsApp.
-  const cv = props.filter(p => p.operacion === 'Alquiler').filter(p => { const n = DI.dias(p.contrato_vence); return n !== null && n <= 90; }).sort((x, y) => DI.dias(x.contrato_vence) - DI.dias(y.contrato_vence));
+  const cv = props.filter(p => p.operacion === 'Alquiler' && DI.grupo(p) !== 'cerrada').filter(p => { const n = DI.dias(p.contrato_vence); return n !== null && n <= 90; }).sort((x, y) => DI.dias(x.contrato_vence) - DI.dias(y.contrato_vence));
   $('contratos').hidden = !cv.length; const vb = $('venc'); vb.innerHTML = '';
   const nombreInmo = ctx.demo ? 'DOMino Inmobiliaria' : ctx.nombre, tx = ctx.firma ? '\n— ' + ctx.firma : '';
   cv.forEach(p => {
@@ -177,11 +180,39 @@ async function pintar() {
     bw('Avisar al propietario', 0, (pro && pro.nombre) || p.propietario, (pro && pro.telefono) || p.propietario_tel, 'El contrato de alquiler de «' + p.titulo + '» ' + cuando + '. ¿Cómo querés continuar: renovar, actualizar el valor o publicarla de nuevo?');
     r.appendChild(acc); vb.appendChild(r);
   });
-  const pr = props.filter(p => { const n = DI.dias(p.contrato_vence); return n !== null && n <= 30; }).length;
+  const pr = cv.filter(p => { const n = DI.dias(p.contrato_vence); return n !== null && n <= 30; }).length;
   $('aviso2').hidden = !pr; if (pr) $('aviso2').innerHTML = '<a href="#contratos" style="text-decoration:underline">' + pr + (pr === 1 ? ' contrato vence' : ' contratos vencen') + ' en los próximos 30 días o ya venció.</a>';
 
+  // Alquileres por cobrar: los meses con saldo, los más atrasados primero.
+  const rentas = props.filter(p => enCobro(DI, p)), mes = hoyIso().slice(0, 7);
+  const deben = rentas.map(p => ({ p, d: deuda(DI, p) })).filter(x => x.d.total > 0).sort((x, y) => x.d.meses[0].ym.localeCompare(y.d.meses[0].ym) || y.d.total - x.d.total);
+  $('cobros').hidden = !rentas.length; const kb = $('cobrar'); kb.innerHTML = '';
+  if (rentas.length) {
+    const delMes = rentas.map(p => mesDe(p, mes)), t = delMes.reduce((a, m) => a + m.monto, 0), falta = delMes.reduce((a, m) => a + m.saldo, 0);
+    kb.innerHTML = '<p class="meta">' + mesLargo(mes).replace(/^./, c => c.toUpperCase()) + ': cobrado ' + dinero(t - falta) + ' de ' + dinero(t) + '.' + (deben.length ? '' : ' No hay alquileres pendientes.') + '</p>';
+  }
+  (verTodos ? deben : deben.slice(0, 6)).forEach(({ p, d }) => {
+    const inq = fx[p.inquilino_id], r = document.createElement('div'), acc = document.createElement('div'); r.className = 'lead'; acc.className = 'acc';
+    const cuales = d.meses.length > 3 ? d.meses.length + ' meses' : d.meses.map(m => mesLargo(m.ym)).join(', ');
+    r.innerHTML = '<div><h4>' + DI.esc(p.titulo) + '</h4><p>' + (inq ? 'Inquilino: ' + DI.esc(inq.nombre) + ' · ' : '') + 'debe ' + dinero(d.total) + ' (' + cuales + ')</p></div><span class="chip ' + (d.atrasada ? 'er">Atrasado' : 'warn">Vence el día ' + (p.alq_dia || 10)) + '</span>';
+    acc.appendChild(abrir(p, 'cobros', 'Registrar cobro', 'btn sm'));
+    const w = document.createElement('a'); w.className = 'btn ok sm'; w.target = '_blank'; w.rel = 'noopener'; w.textContent = 'Recordar por WhatsApp';
+    w.href = DI.wa('Hola' + (inq ? ' ' + inq.nombre : '') + ', te escribo desde ' + nombreInmo + '. Te recuerdo que queda pendiente el alquiler de «' + p.titulo + '»: ' + dinero(d.total) + ' (' + cuales + '). Si ya lo pagaste, mandame el comprobante, por favor.' + tx, ctx.demo ? undefined : ((inq && inq.telefono) || ''));
+    acc.appendChild(w); r.appendChild(acc); kb.appendChild(r);
+  });
+  if (deben.length > 6 && !verTodos) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn line sm'; b.textContent = 'Ver los ' + deben.length; b.onclick = () => { verTodos = true; pintar(datos); }; kb.appendChild(b); }
+
+  // Reclamos sin resolver de las propiedades en alquiler.
+  const rec = props.filter(p => p.operacion === 'Alquiler').flatMap(p => lista(p, 'reclamos').filter(x => x.estado !== 'Resuelto').map(x => ({ p, x }))).sort((a, b) => String(a.x.fecha).localeCompare(String(b.x.fecha)));
+  $('reclamos').hidden = !rec.length; const rb = $('recl'); rb.innerHTML = '';
+  rec.forEach(({ p, x }) => {
+    const r = document.createElement('div'), acc = document.createElement('div'); r.className = 'lead'; acc.className = 'acc';
+    r.innerHTML = '<div><h4>' + DI.esc(x.titulo) + '</h4><p>' + DI.esc(p.titulo) + ' · desde el ' + DI.fecha(x.fecha) + '</p></div><span class="chip ' + (x.estado === 'Abierto' ? 'er' : 'warn') + '">' + DI.esc(x.estado) + '</span>';
+    acc.appendChild(abrir(p, 'reclamos', 'Ver reclamo', 'btn line sm')); r.appendChild(acc); rb.appendChild(r);
+  });
+
   // Ajustes de alquiler que vencen en 30 días o menos (o atrasados): se calcula con el IPC traído o escrito a mano y se avisa al inquilino.
-  const aj = props.filter(p => p.operacion === 'Alquiler' && p.alq_monto && DI.proxAjuste(p) && DI.dias(DI.proxAjuste(p)) <= 30).sort((x, y) => DI.dias(DI.proxAjuste(x)) - DI.dias(DI.proxAjuste(y)));
+  const aj = props.filter(p => p.operacion === 'Alquiler' && DI.grupo(p) !== 'cerrada' && p.alq_monto && DI.proxAjuste(p) && DI.dias(DI.proxAjuste(p)) <= 30).sort((x, y) => DI.dias(DI.proxAjuste(x)) - DI.dias(DI.proxAjuste(y)));
   $('ajustes').hidden = !aj.length; const ab = $('ajus'); ab.innerHTML = '';
   aj.forEach(p => {
     const k = chipAjuste(DI, DI.proxAjuste(p)), inq = fx[p.inquilino_id], r = document.createElement('div'); r.className = 'lead';
@@ -211,12 +242,17 @@ async function pintar() {
   const l = $('lista'); l.innerHTML = '';
   leads.forEach(x => {
     const r = document.createElement('div'); r.className = 'lead';
-    r.innerHTML = '<div><h4>' + DI.esc(x.nombre) + '</h4><p>' + DI.esc(x.detalle) + '</p>' + (ctx.esSenior && x.asignado && nombres[x.asignado] ? '<p class="meta">A cargo de: ' + DI.esc(nombres[x.asignado]) + '</p>' : '') + '</div>';
+    r.innerHTML = '<div><h4>' + DI.esc(x.nombre) + '</h4><p>' + DI.esc(x.detalle) + '</p>' + (x.prop_id ? '<p class="meta">Le interesa: ' + DI.esc(x.prop_titulo || '') + '</p>' : '') + (ctx.esSenior && x.asignado && nombres[x.asignado] ? '<p class="meta">A cargo de: ' + DI.esc(nombres[x.asignado]) + '</p>' : '') + '</div>';
     if (ctx.esSenior && ctx.personas && ctx.personas.length > 1) {
       const as = document.createElement('select'); as.className = 'mini'; as.style.marginTop = '8px'; as.setAttribute('aria-label', 'Asignar consulta a');
       as.innerHTML = '<option value="">Asignar a…</option>' + ctx.personas.filter(u => u.email !== x.asignado).map(u => '<option value="' + DI.esc(u.email) + '">' + DI.esc(u.nombre) + '</option>').join('');
       as.onchange = async () => { if (!as.value) return; try { await ctx.actualizarLead(x.id, { asignado: as.value }); pintar(); } catch (err) { alert('No se pudo asignar (' + (err.code || err.message) + ').'); } };
       r.firstChild.appendChild(as);
+    }
+    if (!x.prop_id && props.length) {
+      const u = document.createElement('select'); u.className = 'mini'; u.style.marginTop = '8px'; u.setAttribute('aria-label', 'Unir a una propiedad'); u.innerHTML = opProps(props, '', 'Unir a una propiedad…');
+      u.onchange = async () => { const p = props.find(y => y.id === u.value); if (!p) return; try { await ctx.actualizarLead(x.id, { prop_id: p.id, prop_titulo: p.titulo }); pintar(); } catch (err) { alert('No se pudo guardar (' + (err.code || err.message) + ').'); } };
+      r.firstChild.appendChild(u);
     }
     if (x.seg_fecha) { const k = chipSeg(DI, x.seg_fecha); r.firstChild.insertAdjacentHTML('beforeend', '<span class="chip ' + k.k + '">' + k.t + '</span>' + (x.seg_nota ? '<p class="meta">' + DI.esc(x.seg_nota) + '</p>' : '')); }
     r.appendChild(panelSeg({ DI, item: x, cerrable: true, update: (c) => ctx.actualizarLead(x.id, c), alTerminar: () => pintar() }));
@@ -225,12 +261,12 @@ async function pintar() {
     a.textContent = 'Contactar'; r.appendChild(a); l.appendChild(r);
   });
   if (!leads.length) l.innerHTML = '<p class="empty">No hay consultas pendientes.</p>';
-  $('k1').textContent = props.length; $('k2').textContent = leads.length; $('k3').textContent = nuevas;
+  $('k1').textContent = cuantas('gestion'); $('k2').textContent = leads.length; $('k3').textContent = nuevas;
 }
 
 (async () => {
   ctx = await iniciar(); if (!ctx) return;
-  if (ctx.esSenior) { try { ctx.personas = await ctx.equipo(); } catch (e) { ctx.personas = []; } if (ctx.personas.length > 1) { $('filtro').insertAdjacentHTML('beforeend', ctx.personas.map(u => '<option value="' + DI.esc(u.email) + '">' + DI.esc(u.nombre) + ' · ' + (DI.ROLES[u.rol] || '') + '</option>').join('')); $('filtro-box').hidden = false; $('filtro').onchange = pintar; $('lasig').innerHTML = ctx.personas.map(u => '<option value="' + DI.esc(u.email) + '"' + (u.email === ctx.mail ? ' selected' : '') + '>' + DI.esc(u.nombre) + ' · ' + (DI.ROLES[u.rol] || '') + '</option>').join(''); $('lasig-box').hidden = false; } }
+  if (ctx.esSenior) { try { ctx.personas = await ctx.equipo(); } catch (e) { ctx.personas = []; } if (ctx.personas.length > 1) { $('filtro').insertAdjacentHTML('beforeend', ctx.personas.map(u => '<option value="' + DI.esc(u.email) + '">' + DI.esc(u.nombre) + ' · ' + (DI.ROLES[u.rol] || '') + '</option>').join('')); $('filtro-box').hidden = false; $('filtro').onchange = () => pintar(); $('lasig').innerHTML = ctx.personas.map(u => '<option value="' + DI.esc(u.email) + '"' + (u.email === ctx.mail ? ' selected' : '') + '>' + DI.esc(u.nombre) + ' · ' + (DI.ROLES[u.rol] || '') + '</option>').join(''); $('lasig-box').hidden = false; } }
   $('salir').textContent = ctx.iniciales; $('salir').title = 'Salir';
   document.querySelector('.top small').textContent = ctx.demo ? 'Inmobiliaria · demostración' : ctx.nombre + ' · ' + (DI.ROLES[ctx.rol] || '');
   if (!ctx.esSenior && !ctx.demo) { $('propiedades').textContent = 'Mis propiedades'; $('leads').textContent = 'Mis consultas · por contactar'; }
@@ -252,9 +288,10 @@ async function pintar() {
     e.preventDefault(); const m = $('lm'), n = $('ln').value.trim(), d = $('ld').value.trim(), t = $('lt').value.trim();
     if (n.length < 2 || d.length < 2) { m.className = 'msg er'; m.textContent = 'Complete el nombre y la consulta.'; return; }
     if (t && !DI.tel(t)) { m.className = 'msg er'; m.textContent = 'Revise el WhatsApp: código de área y número, sin 0 ni 15.'; return; }
-    try { const nl = { nombre: n, detalle: d, telefono: t ? DI.tel(t) : '' }; if (!$('lasig-box').hidden) nl.asignado = $('lasig').value; await ctx.agregarLead(nl); } catch (err) { m.className = 'msg er'; m.textContent = 'No se pudo guardar (' + (err.code || err.message) + ').'; return; }
+    try { const nl = { nombre: n, detalle: d, telefono: t ? DI.tel(t) : '' }; const lp = datos && datos[0].find(y => y.id === $('lprop').value); if (lp) { nl.prop_id = lp.id; nl.prop_titulo = lp.titulo; } if (!$('lasig-box').hidden) nl.asignado = $('lasig').value; await ctx.agregarLead(nl); } catch (err) { m.className = 'msg er'; m.textContent = 'No se pudo guardar (' + (err.code || err.message) + ').'; return; }
     $('fl').reset(); m.className = 'msg ok'; m.textContent = 'Consulta guardada.'; $('nuevo-lead').open = false; pintar();
   });
+  $('buscar').addEventListener('input', () => { if (datos) pintar(datos); });
   pintar();
 })();
 </script>

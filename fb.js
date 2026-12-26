@@ -3,7 +3,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
 import { getAuth, initializeAuth, inMemoryPersistence, browserSessionPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, setPersistence, browserLocalPersistence, sendPasswordResetEmail, createUserWithEmailAndPassword, sendEmailVerification }
   from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, addDoc, query, orderBy, where, serverTimestamp }
+import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, deleteField, collection, getDocs, addDoc, query, orderBy, where, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
 export const CFG = {
@@ -23,7 +23,7 @@ export const auth = initializeAuth(app, { persistence: [browserLocalPersistence,
 export const authSecundaria = (a) => initializeAuth(a, { persistence: inMemoryPersistence });
 export const db = getFirestore(app);
 export { initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, setPersistence, browserLocalPersistence, sendPasswordResetEmail, createUserWithEmailAndPassword, sendEmailVerification,
-  doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, addDoc, query, orderBy, where, serverTimestamp };
+  doc, getDoc, setDoc, updateDoc, deleteDoc, deleteField, collection, getDocs, addDoc, query, orderBy, where, serverTimestamp };
 
 const MENSAJES_SALIDA = 'domino_inmo_aviso';
 

@@ -70,10 +70,10 @@ Se entrega con su marca, su WhatsApp, datos propios por centro, ingreso real de 
 ## Herramientas (pestaña «Herramientas»)
 - **Hoja unificada A4 (DNI):** frente y dorso de un documento en una sola hoja A4, para imprimir o guardar como imagen.
 - **Unificador de archivos en PDF:** junta fotos, PDF y Word (.docx) en un solo PDF, en el orden elegido, con giro de páginas. No admite Excel, PowerPoint, ZIP ni audio. Todo se arma en el teléfono: no se sube nada a ningún servidor.
-- **Copia de seguridad (solo Dirección):** descarga una planilla de Excel con cuatro hojas: Propiedades, Personas, Consultas y Ajustes de alquiler. No incluye fotos.
+- **Copia de seguridad (solo Dirección):** descarga una planilla de Excel con todo lo cargado, una hoja por tema (propiedades, personas, consultas, ajustes, cobros, liquidaciones, reclamos y demás). No incluye fotos.
 
 ## Contratos: solo para alquileres y siempre con inquilino
-- El contrato, el inquilino, el alquiler y los ajustes solo aparecen en propiedades cuya operación es «Alquiler». En «Venta exclusiva» y «Solo tasación» el panel se llama «Propietario» y solo permite elegir la ficha del propietario.
+- El contrato, el inquilino, el alquiler, los cobros y los ajustes solo aparecen en propiedades cuya operación es «Alquiler». En «Venta exclusiva» y «Solo tasación» el panel se llama «Propietario» y solo permite elegir la ficha del propietario.
 - No se puede guardar un contrato (fechas o monto) sin elegir un inquilino. Si todavía no está cargado, se lo da de alta en «Personas».
 - Los avisos de contratos por vencer y de ajustes de alquiler solo consideran propiedades en alquiler.
 
@@ -154,3 +154,48 @@ La pantalla de ingreso muestra un solo botón dorado **Ingresar**. Al tocarlo, e
 
 ## Ingreso con foto también en el celular (26/12/2026)
 - La foto de la casa que se veía en la computadora ahora también aparece en el celular, arriba, con el mismo corte en diagonal. Se entra igual que antes.
+
+## Ficha de la propiedad (26/12/2026)
+En cada propiedad del panel, el botón **«Abrir ficha»** abre una pantalla con todo lo de esa propiedad, dividida en partes. El «atrás» del teléfono siempre vuelve al panel.
+- **Datos:** dirección, operación, precio, m², dormitorios, baños, cocheras y descripción. Se pueden corregir cuando haga falta. También están el contrato, las fotos (y el cambio de portada) y las consultas unidas a la propiedad. La Dirección puede eliminarla, y se borra todo lo suyo: no se puede deshacer.
+- **Cobros, Liquidación, Garantías y servicios, y Reclamos:** solo en propiedades en alquiler.
+- **Tasación:** en todas.
+
+### Panel: buscador y grupos
+- El buscador encuentra por dirección, propietario o inquilino, en todas las propiedades.
+- Las propiedades se separan en **En gestión, Alquiladas, Cerradas y Todas**. El número «En gestión» de arriba ya no cuenta las alquiladas ni las cerradas.
+- **«Alquilada»** es un estado nuevo. Se pone solo al guardar un contrato vigente con inquilino y alquiler (salvo si el estado es «Contrato en revisión» o «Cerrada»).
+- Al registrar una consulta se puede elegir la propiedad que le interesa. En las consultas viejas está «Unir a una propiedad…».
+
+### Cobros y recibos
+- **Registrar un cobro:** en el panel, «Alquileres por cobrar» → «Registrar cobro». Se elige el mes, el importe, la fecha y el medio de pago. El importe ya viene con lo que se debe.
+- **Pago a cuenta:** se escribe un importe menor y la app lleva el saldo.
+- **Recibo:** al guardar aparecen «WhatsApp» (mensaje ya escrito) y «PDF» (en el celular se comparte; en la computadora se descarga). Es un comprobante interno, no una factura.
+- **Bonificación:** es un descuento sobre el mes. Baja la deuda, pero no cuenta como plata cobrada.
+- **Error al cargar:** «Anular». El cobro queda tachado en la lista. Si ya se liquidó, primero hay que reabrir esa liquidación.
+- **Desde cuándo se cuenta:** para los contratos que ya estaban cargados, la cuenta empieza en el mes actual. Para sumar meses anteriores: Cobros → «Día de pago e inicio de la cuenta».
+- Se considera atrasado después del día 10; el día se cambia en ese mismo lugar.
+
+### Liquidación al propietario
+- Junta los cobros y gastos que todavía no se rindieron, descuenta la comisión y muestra cuánto transferir. **La comisión se calcula solo sobre el alquiler cobrado**, no sobre expensas ni intereses.
+- La primera vez hay que cargar el porcentaje de comisión de esa propiedad (0 si no se cobra).
+- «Cerrar liquidación» la guarda y permite enviarla por WhatsApp o PDF. Si hubo un error, «Reabrir» deshace la última.
+- La app no transfiere plata: solo hace la cuenta.
+
+### Garantías, servicios y reclamos
+- **Garantías:** garante, garantía propietaria, seguro de caución o depósito, con su vencimiento.
+- **Servicios e impuestos:** quién paga cada uno y si está «Al día» o «Con deuda», con la fecha del último control. Se marca a mano.
+- **Reclamos:** pasan de Abierto a En curso y a Resuelto. Los que no están resueltos se ven en el panel. Al resolver uno se puede escribir el costo, que queda para descontar en la próxima liquidación.
+
+### Tasación
+- El corredor escribe hasta 4 propiedades comparables con sus m² y precio. La app muestra un valor de referencia (promedio del precio por m² × los m² de la propiedad), pero **el valor final lo define y lo firma el corredor**.
+- Se guarda y se puede enviar en PDF, con lugar para la firma. La Dirección carga el nombre y la matrícula una sola vez en «Datos de la inmobiliaria».
+
+### Renovar o terminar un contrato
+- **Renovar:** en «Contrato e inquilino» se cambian las fechas y el alquiler, y se guarda. El contrato anterior queda en «Contratos anteriores».
+- **Se fue el inquilino:** «Terminar contrato». Pasa al historial (con la deuda, si quedó) y la propiedad vuelve a «En promoción».
+
+### Quién puede hacer qué
+Quien ve una propiedad puede cargar sus cobros, gastos, liquidaciones y reclamos, y ve la comisión. Corredor y Gestor ven solo las suyas; la Dirección, todas. La copia de seguridad en Excel incluye todo lo nuevo.
+
+**Para responder por voz:** "¿Cómo registro que me pagaron?" → En el panel, en «Alquileres por cobrar», tocá «Registrar cobro», revisá el importe y guardá. Después tocá «WhatsApp» para mandar el recibo.

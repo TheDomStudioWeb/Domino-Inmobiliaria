@@ -1,7 +1,7 @@
 // DOMino Inmobiliaria · capa de datos. Las pantallas piden propiedades y leads sin saber de dónde vienen:
 //  · modo demostración → el propio teléfono (localStorage, vía app.js)
 //  · modo real         → Firestore, bajo negocios/{id}/…  (solo el equipo de esa inmobiliaria lo ve)
-import { db, abrirSesion, salirConAviso, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, addDoc, serverTimestamp, query, where } from './fb.js';
+import { db, abrirSesion, salirConAviso, doc, getDoc, setDoc, updateDoc, deleteDoc, deleteField, collection, getDocs, addDoc, serverTimestamp, query, where } from './fb.js';
 
 const MODO = 'domino_inmo_modo';
 export const esDemo = () => { try { return sessionStorage.getItem(MODO) === 'demo'; } catch (e) { return false; } };
@@ -10,6 +10,15 @@ export function salirDemo() { try { sessionStorage.removeItem(MODO); } catch (e)
 
 const iniciales = (t) => String(t || '').trim().split(/\s+/).slice(0, 2).map(x => x[0] || '').join('').toUpperCase() || 'AG';
 const hoy = () => Date.now();
+
+// Los cambios pueden apuntar adentro de un mapa («cobros.abc»): así cada cobro o reclamo se guarda solo, sin reescribir los demás. null = quitar.
+const conBorrados = (campos) => Object.fromEntries(Object.entries(campos).map(([k, v]) => [k, v === null ? deleteField() : v]));
+function aplicar(obj, campos) {
+  Object.entries(campos).forEach(([k, v]) => {
+    const r = k.split('.'), fin = r.pop(); let o = obj; r.forEach(x => { o = o[x] = o[x] || {}; });
+    if (v === null) delete o[fin]; else o[fin] = v;
+  });
+}
 
 // Devuelve el contexto de la pantalla o null si no puede entrar (ya redirigió).
 export async function iniciar() {
@@ -22,7 +31,9 @@ async function abrirContexto() {
     const DI = window.DI;
     return {
       demo: true, nombre: 'Demostración', iniciales: 'AG', rol: 'semisenior', esSenior: false, esSuperadmin: false, vence: null, mail: 'demo', equipo: async () => [], config: {}, firma: '',
-      actualizarProp: async (id, campos) => { const d = DI.load(); const p = d.props.find(x => x.id === id); if (p) Object.assign(p, campos); DI.save(d); },
+      actualizarProp: async (id, campos) => { const d = DI.load(); const p = d.props.find(x => x.id === id); if (p) aplicar(p, campos); if (!DI.save(d)) throw new Error('no hay lugar en este teléfono'); },
+      prop: async (id) => DI.load().props.find(x => x.id === id) || null,
+      borrarProp: async (id) => { const d = DI.load(); d.props = d.props.filter(x => x.id !== id); DI.save(d); },
       props: async () => DI.load().props, leads: async () => DI.load().leads,
       agregarProp: async (p) => { const d = DI.load(); d.props.unshift(Object.assign({ id: 'n' + hoy() }, p)); if (!DI.save(d)) { d.props[0].img = ''; if (!DI.save(d)) throw new Error('No se pudo guardar en este teléfono.'); } },
       fotos: async (id) => { const p = DI.load().props.find(x => x.id === id); return (p && p.extras) || []; },
@@ -63,7 +74,15 @@ async function abrirContexto() {
     esSuperadmin: s.esSuperadmin, vence: s.negocio.estado === 'prueba' ? s.negocio.vence : null, sesion: s,
     props: () => leer('props'), leads: () => leer('leads'),
     agregarProp: (p) => addDoc(collection(db, ...base, 'props'), nuevo(p)),
-    actualizarProp: (id, campos) => updateDoc(doc(db, ...base, 'props', id), campos),
+    actualizarProp: (id, campos) => updateDoc(doc(db, ...base, 'props', id), conBorrados(campos)),
+    prop: async (id) => { const d = await getDoc(doc(db, ...base, 'props', id)); return d.exists() ? Object.assign({ id }, d.data()) : null; },
+    // Borra la propiedad con todo lo suyo: fotos, plano y link público del plano. Las reglas solo se lo permiten a la Dirección.
+    borrarProp: async (id) => {
+      const fs = await getDocs(collection(db, ...base, 'props', id, 'fotos')), quitar = []; fs.forEach(d => quitar.push(deleteDoc(d.ref))); await Promise.all(quitar);
+      const rp = doc(db, ...base, 'planos', id), pl = await getDoc(rp);
+      if (pl.exists()) { if (pl.data().token) await deleteDoc(doc(db, 'planos_publicos', pl.data().token)); await deleteDoc(rp); }
+      await deleteDoc(doc(db, ...base, 'props', id));
+    },
     equipo: async () => { const r = await getDocs(query(collection(db, 'users'), where('negocio_id', '==', s.negocioId))), f = []; r.forEach(d => { const u = d.data(); if (u.activo !== false) f.push({ email: d.id, nombre: u.nombre_display || d.id, rol: u.rol_jerarquia }); }); return f; },
     agregarLead: (l) => addDoc(collection(db, ...base, 'leads'), nuevo(l)),
     // Fichas de propietarios e inquilinos (colección «personas»; el equipo de la inmobiliaria usa «personas» para otra cosa en pantalla, por eso acá se llaman fichas).
