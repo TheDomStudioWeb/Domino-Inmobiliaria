@@ -148,3 +148,6 @@ La pantalla de ingreso muestra un solo botón dorado **Ingresar**. Al tocarlo, e
 **Para responder por voz:** "¿Cómo salgo en la computadora?" → Abajo a la izquierda, hacé clic en «Salir».
 
 **Dirección de arte usada:** concepto «el plano del arquitecto»; estructura «tablero de control» (barra lateral, filas en vez de tarjetas); gesto: corte en ángulo que divide foto y acceso en la pantalla de ingreso de la PC.
+
+## Ingreso con foto también en el celular (26/12/2026)
+- La foto de la casa que se veía en la computadora ahora también aparece en el celular, arriba, con el mismo corte en diagonal. Se entra igual que antes.
