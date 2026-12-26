@@ -46,11 +46,14 @@ Se entrega con su marca, su WhatsApp, datos propios por centro, ingreso real de 
 ## Alquileres y ajustes por IPC
 - En cada propiedad en alquiler, dentro de «Contrato», se carga: alquiler actual, ajuste cada 3/4/6/12 meses e índice acordado (IPC, porcentaje fijo u otro).
 - El próximo ajuste = último ajuste (o inicio del contrato) + período. Cuando faltan 30 días o menos aparece la sección «Ajustes de alquiler» en el panel.
-- «Traer IPC» consulta la API pública de series de tiempo (datos.gob.ar, INDEC) y muestra los últimos meses con casillas; por defecto marca los 3 últimos y acumula multiplicando (no sumando). La pantalla indica la serie y el último mes disponible; si la serie está atrasada avisa y se carga el porcentaje a mano.
+- «Traer IPC» consulta la API pública de series de tiempo (datos.gob.ar, INDEC) y muestra los últimos meses con casillas. Marca tantos meses como el plazo del contrato (3, 4, 6 o 12) y acumula multiplicando (no sumando).
+- El último mes marcado es el último publicado a la fecha del ajuste (el INDEC publica cada mes hacia mediados del siguiente). Si el ajuste está atrasado, se marcan los meses que correspondían en esa fecha. El agente puede cambiar las casillas.
+- La serie oficial suele llegar uno o dos meses tarde: los meses que faltan aparecen en la lista con un casillero para escribir el dato del INDEC. Hasta completarlos, la app no calcula el nuevo alquiler.
+- Si la serie tiene más de 6 meses de atraso, la app no la usa y pide cargar el porcentaje a mano.
 - Si la consulta falla (sin internet o bloqueo), se escribe el porcentaje a mano: la app calcula el nuevo alquiler y el agente puede corregirlo.
 - «Confirmar ajuste» guarda el nuevo valor y el historial (fecha, desde, hasta, %), y ofrece el mensaje de WhatsApp al inquilino.
 - La app no decide qué ajuste corresponde legalmente: el agente elige los meses según el contrato.
-- Serie usada: constante IPC_SERIE en alquiler.js (hoy la de GBA, que puede estar atrasada). Para cambiarla, editar esa línea.
+- Serie usada: constante IPC_SERIE en alquiler.js (IPC nacional, nivel general). Hasta el 26/12/2026 se usaba la de GBA, que terminaba en julio de 2020. Para cambiarla, editar esa línea.
 
 ## Seguimientos y «Para hoy»
 - Cada consulta y cada propiedad tiene un panel «Seguimiento»: fecha para volver a contactar y una nota de qué hacer. Atajos: mañana, en 3 días, en una semana.
