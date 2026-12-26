@@ -171,6 +171,16 @@ select.mini{width:100%;min-height:42px;margin:0 0 10px;padding:0 10px;background
 .venc .lead{min-width:0}.venc .lead>*{max-width:100%}
 .leads .lead .btn{width:auto;flex:none}
 
+/* Barra inferior: la cámara queda en el centro y las tres pestañas se reparten a los costados, sin taparse */
+.bottom .in{display:grid;grid-template-columns:2fr 72px .62fr 1.38fr;padding-inline:max(6px,env(safe-area-inset-left,0px)) max(6px,env(safe-area-inset-right,0px))}
+.bottom .tab{grid-row:1;min-width:0;min-height:56px;padding:0;letter-spacing:0;text-transform:none;font-size:.8rem;color:var(--mut)}
+.bottom .tab.on{grid-column:1;color:var(--gold)}
+.bottom .tab[href="#leads"]{grid-column:3}
+.bottom .tab.ch{grid-column:4}
+@media (max-width:379px){.bottom .tab{font-size:.74rem}}
+@media (max-width:339px){.bottom .tab{font-size:.65rem}}
+.sec{scroll-margin-top:62px}
+
 /* ==== Pantallas de PC (desde 1000 px). Debajo de ese ancho, la vista de celular queda como siempre. ====
    .cel / .pc: textos propios de cada vista. .grupo: agrupa partes de la ficha sin alterar la vista de celular. */
 .pc,.shot .ph .pc,.lado{display:none}
