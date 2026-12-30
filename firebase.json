@@ -6,6 +6,10 @@
       ".firebaserc",
       "firestore.rules",
       "**/.*",
+      "**/.git/**",
+      "**/.github/**",
+      "**/*.gs",
+      "**/appsscript.json",
       "**/node_modules/**",
       "**/*.md"
     ],
