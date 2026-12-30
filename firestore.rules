@@ -13,9 +13,11 @@ service cloud.firestore {
     function esSuperadmin() { return logueado() && exists(/databases/$(database)/documents/superadmins/$(mail())); }
 
     // Una inmobiliaria está vigente si está activa, o en prueba y la semana todavía no terminó.
+    // Sin fecha de vencimiento (nadie de la Dirección ingresó todavía), vale hasta 30 días después del alta.
     function vigente(nid) {
       let n = get(/databases/$(database)/documents/negocios/$(nid)).data;
-      return n.estado == 'activo' || (n.estado == 'prueba' && (n.get('vence', null) == null || n.vence > request.time));
+      return n.estado == 'activo' || (n.estado == 'prueba' && (n.get('vence', null) != null ? n.vence > request.time
+        : (n.get('creado', null) != null && n.creado + duration.value(30, 'd') > request.time)));
     }
     function personalDe(nid) { return activoG() && perfilDe().negocio_id == nid && vigente(nid); }
     function seniorDe(nid) { return personalDe(nid) && perfilDe().rol_jerarquia == 'senior'; }
@@ -60,7 +62,9 @@ service cloud.firestore {
               && (resource.data.get('creado_por', '') == mail() || resource.data.get('asignado', '') == mail())
               && request.resource.data.get('creado_por', '') == resource.data.get('creado_por', '')
               && request.resource.data.get('asignado', '') == resource.data.get('asignado', '')
-              && !(perfilDe().rol_jerarquia == 'asistente' && request.resource.data.get('estado', '').matches('Cerrada.*'))))
+              && !(perfilDe().rol_jerarquia == 'asistente' && request.resource.data.get('estado', '') != resource.data.get('estado', '')
+                && (request.resource.data.get('estado', '').matches('Cerrada.*') || resource.data.get('estado', '').matches('Cerrada.*')))))
+          && request.resource.data.titulo is string && request.resource.data.titulo.size() > 0 && request.resource.data.titulo.size() < 200
           && request.resource.data.get('img', '').size() < 450000;
         allow delete: if seniorDe(nid);
 
